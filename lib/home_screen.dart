@@ -6,6 +6,7 @@ import '../widgets/primary_button.dart';
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -23,17 +24,17 @@ class HomeScreen extends StatelessWidget {
                 style: AppTheme.heading1,
               ),
               const SizedBox(height: 56),
-              OutlineNavButton(
+              FilledNavButton(
                 label: 'Upload',
                 onPressed: () => Navigator.of(context).pushNamed('/upload'),
               ),
               const SizedBox(height: 16),
-              OutlineNavButton(
+              FilledNavButton(
                 label: 'Record',
                 onPressed: () => Navigator.of(context).pushNamed('/record'),
               ),
               const SizedBox(height: 16),
-              OutlineNavButton(
+              FilledNavButton(
                 label: 'Library',
                 onPressed: () => Navigator.of(context).pushNamed('/library'),
               ),

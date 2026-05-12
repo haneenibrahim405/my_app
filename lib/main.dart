@@ -31,7 +31,7 @@ class MyApp extends StatelessWidget {
       providers: [
         // 1. LibraryController first — both others depend on it
         ChangeNotifierProvider(
-          create: (_) => LibraryController()..initialize(),
+          create: (_) => LibraryController(),
         ),
         // 2. UploadController — needs LibraryController
         ChangeNotifierProxyProvider<LibraryController, UploadController>(

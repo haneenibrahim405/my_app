@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 
 class AppTheme {
   // ── Brand Colors ──────────────────────────────────────────────
-  static const Color primary = Color(0xFF1BAB8B);      // teal-green
-  static const Color primaryDark = Color(0xFF158F73);
+  static const Color primary = Color(0xFF067068);     // teal-green
+  static const Color primaryDark = Color(0xFF067068);
   static const Color primaryLight = Color(0xFFE8F8F4);
-  static const Color accent = Color(0xFF1BAB8B);
+  static const Color accent = Color(0xFF067068);
   static const Color background = Color(0xFFFFFFFF);
   static const Color surface = Color(0xFFF7F7F7);
   static const Color textPrimary = Color(0xFF1A1A1A);

@@ -18,22 +18,27 @@ class LibraryController extends ChangeNotifier {
   bool get isLoading => _isLoading;
   int get videoCount => _videos.length;
 
-  // ── Lifecycle ─────────────────────────────────────────────────
+  // ── Initialize ───────────────────────────────
   Future<void> initialize() async {
+    if (_isLoading) return;
+
     _isLoading = true;
     notifyListeners();
+
     await _loadFromStorage();
+
     _isLoading = false;
     notifyListeners();
   }
 
-  // ── Add Videos ────────────────────────────────────────────────
+  // ── Add Uploaded Video ───────────────────────
   Future<VideoItem> addUploadedVideo({
     required String sourcePath,
     required String name,
   }) async {
-    final destPath = await _copyVideoToAppDir(sourcePath, name);
+    final destPath = await _copyVideoToAppDir(sourcePath);
     final thumbPath = await _generateThumbnail(destPath);
+
     final item = VideoItem(
       id: _uuid.v4(),
       path: destPath,
@@ -42,18 +47,21 @@ class LibraryController extends ChangeNotifier {
       source: VideoSource.uploaded,
       thumbnailPath: thumbPath,
     );
+
     _videos.insert(0, item);
     await _saveToStorage();
     notifyListeners();
     return item;
   }
 
+  // ── Add Recorded Video ───────────────────────
   Future<VideoItem> addRecordedVideo({
     required String sourcePath,
     required String name,
   }) async {
-    final destPath = await _copyVideoToAppDir(sourcePath, name);
+    final destPath = await _copyVideoToAppDir(sourcePath);
     final thumbPath = await _generateThumbnail(destPath);
+
     final item = VideoItem(
       id: _uuid.v4(),
       path: destPath,
@@ -62,68 +70,76 @@ class LibraryController extends ChangeNotifier {
       source: VideoSource.recorded,
       thumbnailPath: thumbPath,
     );
+
     _videos.insert(0, item);
     await _saveToStorage();
     notifyListeners();
     return item;
   }
 
-  // ── Rename Video ──────────────────────────────────────────────
+  // ── Rename ───────────────────────────────────
   Future<void> renameVideo(String id, String newName) async {
-    final trimmed = newName.trim();
-    if (trimmed.isEmpty) return;
     final index = _videos.indexWhere((v) => v.id == id);
     if (index == -1) return;
-    _videos[index] = _videos[index].copyWith(name: trimmed);
+
+    _videos[index] = _videos[index].copyWith(name: newName.trim());
     await _saveToStorage();
     notifyListeners();
   }
 
-  // ── Remove Video ──────────────────────────────────────────────
+  // ── Remove ───────────────────────────────────
   Future<void> removeVideo(String id) async {
     final item = _videos.firstWhere((v) => v.id == id);
+
     try {
       final file = File(item.path);
       if (await file.exists()) await file.delete();
+
       if (item.thumbnailPath != null) {
         final thumb = File(item.thumbnailPath!);
         if (await thumb.exists()) await thumb.delete();
       }
     } catch (_) {}
+
     _videos.removeWhere((v) => v.id == id);
     await _saveToStorage();
     notifyListeners();
   }
 
-  // ── Private Helpers ───────────────────────────────────────────
-  Future<String> _copyVideoToAppDir(String sourcePath, String name) async {
+  // ── Helpers ──────────────────────────────────
+  Future<String> _copyVideoToAppDir(String sourcePath) async {
     final dir = await getApplicationDocumentsDirectory();
     final videosDir = Directory('${dir.path}/phyprog_videos');
-    if (!await videosDir.exists()) await videosDir.create(recursive: true);
-    final ext = sourcePath.contains('.') ? sourcePath.split('.').last : 'mp4';
-    final fileName = '${_uuid.v4()}.$ext';
+
+    if (!await videosDir.exists()) {
+      await videosDir.create(recursive: true);
+    }
+
+    final fileName = '${_uuid.v4()}.mp4';
     final dest = '${videosDir.path}/$fileName';
+
     await File(sourcePath).copy(dest);
     return dest;
   }
 
-  /// Returns the thumbnail file path, or null on failure.
   Future<String?> _generateThumbnail(String videoPath) async {
     try {
       final dir = await getApplicationDocumentsDirectory();
       final thumbDir = Directory('${dir.path}/phyprog_thumbs');
-      if (!await thumbDir.exists()) await thumbDir.create(recursive: true);
 
-      final thumbPath = await VideoThumbnail.thumbnailFile(
+      if (!await thumbDir.exists()) {
+        await thumbDir.create(recursive: true);
+      }
+
+      return await VideoThumbnail.thumbnailFile(
         video: videoPath,
         thumbnailPath: thumbDir.path,
         imageFormat: ImageFormat.JPEG,
         maxWidth: 200,
         quality: 75,
       );
-      return thumbPath;
     } catch (e) {
-      debugPrint('Thumbnail generation failed: $e');
+      debugPrint('Thumbnail error: $e');
       return null;
     }
   }
@@ -132,14 +148,17 @@ class LibraryController extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_storageKey);
+
       if (raw == null) return;
-      final List<dynamic> jsonList = jsonDecode(raw);
-      _videos = jsonList
-          .map((e) => VideoItem.fromJson(e as Map<String, dynamic>))
+
+      final List data = jsonDecode(raw);
+
+      _videos = data
+          .map((e) => VideoItem.fromJson(e))
           .where((v) => File(v.path).existsSync())
           .toList();
     } catch (e) {
-      debugPrint('LibraryController load error: $e');
+      debugPrint('Load error: $e');
     }
   }
 
@@ -149,7 +168,7 @@ class LibraryController extends ChangeNotifier {
       final raw = jsonEncode(_videos.map((v) => v.toJson()).toList());
       await prefs.setString(_storageKey, raw);
     } catch (e) {
-      debugPrint('LibraryController save error: $e');
+      debugPrint('Save error: $e');
     }
   }
 }

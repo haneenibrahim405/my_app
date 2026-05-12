@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../library_controller.dart';
 import '../models/video_item.dart';
 import '../theme/app_theme.dart';
@@ -25,7 +26,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
     _controller.addListener(_refresh);
   }
 
-  void _refresh() => setState(() {});
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
 
   @override
   void dispose() {
@@ -33,38 +36,18 @@ class _LibraryScreenState extends State<LibraryScreen> {
     super.dispose();
   }
 
-  // ── Rename dialog ─────────────────────────────────────────────
   Future<void> _showRenameDialog(VideoItem video) async {
-    final controller = TextEditingController(text: video.name);
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Rename Video'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'New name',
-            border: OutlineInputBorder(),
-          ),
-          onSubmitted: (_) => Navigator.of(ctx).pop(true),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Rename'),
-          ),
-        ],
-      ),
+      builder: (dialogContext) => _RenameDialog(currentName: video.name),
     );
-    if (confirmed == true) {
-      await _controller.renameVideo(video.id, controller.text);
+
+    if (!mounted) return;
+
+    // confirmed is null (cancelled/dismissed) or the new name string
+    if (confirmed != null && confirmed.trim().isNotEmpty) {
+      await _controller.renameVideo(video.id, confirmed.trim());
     }
-    controller.dispose();
   }
 
   @override
@@ -109,25 +92,25 @@ class _LibraryScreenState extends State<LibraryScreen> {
       body: _controller.isLoading
           ? const Center(child: CircularProgressIndicator())
           : _controller.videos.isEmpty
-              ? _buildEmpty()
-              : ListView.separated(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  itemCount: _controller.videos.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
-                  itemBuilder: (context, index) {
-                    final video = _controller.videos[index];
-                    return _VideoTile(
-                      video: video,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => VideoPlayerScreen(video: video),
-                        ),
-                      ),
-                      onRename: () => _showRenameDialog(video),
-                      onDelete: () => _controller.removeVideo(video.id),
-                    );
-                  },
-                ),
+          ? _buildEmpty()
+          : ListView.separated(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              itemCount: _controller.videos.length,
+              separatorBuilder: (_, __) => const Divider(height: 1),
+              itemBuilder: (context, index) {
+                final video = _controller.videos[index];
+                return _VideoTile(
+                  video: video,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => VideoPlayerScreen(video: video),
+                    ),
+                  ),
+                  onRename: () => _showRenameDialog(video),
+                  onDelete: () => _controller.removeVideo(video.id),
+                );
+              },
+            ),
       bottomNavigationBar: AppBottomNav(
         currentIndex: 3,
         onTap: (i) {
@@ -165,7 +148,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────
 
 class _VideoTile extends StatelessWidget {
   final VideoItem video;
@@ -189,23 +172,42 @@ class _VideoTile extends StatelessWidget {
     return '${diff.inDays} days ago';
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
+ @override
+Widget build(BuildContext context) {
+  return Container(
+    margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    decoration: BoxDecoration(
+      color: Colors.white, 
+      borderRadius: BorderRadius.circular(12),
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withOpacity(0.05),
+          blurRadius: 8,
+          offset: const Offset(0, 2),
+        ),
+      ],
+    ),
+    child: ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      onTap: onTap, // ✅ opens player
+      onTap: onTap,
+
       leading: _Thumbnail(path: video.thumbnailPath),
+
       title: Text(
         video.name,
-        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+        style: const TextStyle(
+          fontWeight: FontWeight.w600,
+          fontSize: 14,
+        ),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
+
       subtitle: Text(
         _formatDate(video.createdAt),
         style: TextStyle(fontSize: 12, color: Colors.grey[500]),
       ),
-      // ✅ Three-dot menu: rename + delete
+
       trailing: PopupMenuButton<String>(
         icon: Icon(Icons.more_vert, color: Colors.grey[500]),
         onSelected: (value) {
@@ -231,11 +233,12 @@ class _VideoTile extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
+    ),
+  );
+}
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────
 
 class _Thumbnail extends StatelessWidget {
   final String? path;
@@ -248,15 +251,13 @@ class _Thumbnail extends StatelessWidget {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          // Real thumbnail or grey placeholder
           SizedBox(
             width: 56,
             height: 56,
             child: path != null
                 ? Image.file(File(path!), fit: BoxFit.cover)
-                : Container(color: Colors.grey[200]),
+                : Container(color: Colors.grey[300]),
           ),
-          // Dark overlay + play icon
           Container(
             width: 56,
             height: 56,
@@ -265,6 +266,101 @@ class _Thumbnail extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+// ─────────────────────────────────────────────────────────────────
+// Rename dialog owns its own TextEditingController so it disposes
+// it safely when the widget is torn down — never too early.
+
+class _RenameDialog extends StatefulWidget {
+  final String currentName;
+  const _RenameDialog({required this.currentName});
+
+  @override
+  State<_RenameDialog> createState() => _RenameDialogState();
+}
+
+class _RenameDialogState extends State<_RenameDialog> {
+  late final TextEditingController _textController;
+
+  @override
+  void initState() {
+    super.initState();
+    _textController = TextEditingController(text: widget.currentName);
+  }
+
+  @override
+  void dispose() {
+    _textController.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    Navigator.of(context).pop(_textController.text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: Colors.white, // ✅ white dialog
+
+      title: const Text('Rename Video'),
+
+      content: TextField(
+        controller: _textController,
+        autofocus: true,
+
+        // ✅ cursor color green
+        cursorColor: AppTheme.primary,
+
+        decoration: InputDecoration(
+          labelText: 'New name',
+
+          // ✅ label text green
+          labelStyle: const TextStyle(color: AppTheme.primary),
+
+          // borders green
+          border: const OutlineInputBorder(
+            borderSide: BorderSide(color: AppTheme.primary),
+          ),
+
+          enabledBorder: const OutlineInputBorder(
+            borderSide: BorderSide(color: AppTheme.primary),
+          ),
+
+          focusedBorder: const OutlineInputBorder(
+            borderSide: BorderSide(color: AppTheme.primary, width: 2),
+          ),
+        ),
+
+        onSubmitted: (_) => _submit(),
+      ),
+
+      actionsPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+
+      actions: [
+        // ✅ Cancel button (white background, green text)
+        OutlinedButton(
+          onPressed: () => Navigator.of(context).pop(null),
+          style: OutlinedButton.styleFrom(
+            backgroundColor: Colors.white, // box white
+            foregroundColor: AppTheme.primary,
+            side: const BorderSide(color: AppTheme.primary),
+          ),
+          child: const Text('Cancel'),
+        ),
+
+        // ✅ Rename button (green filled, white text)
+        FilledButton(
+          onPressed: _submit,
+          style: FilledButton.styleFrom(
+            backgroundColor: AppTheme.primary,
+            foregroundColor: Colors.white,
+          ),
+          child: const Text('Rename'),
+        ),
+      ],
     );
   }
 }

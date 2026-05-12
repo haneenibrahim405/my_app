@@ -55,11 +55,11 @@ class PrimaryButton extends StatelessWidget {
   }
 }
 
-class OutlineNavButton extends StatelessWidget {
+class FilledNavButton extends StatelessWidget {
   final String label;
   final VoidCallback onPressed;
 
-  const OutlineNavButton({
+  const FilledNavButton({
     super.key,
     required this.label,
     required this.onPressed,
@@ -69,28 +69,36 @@ class OutlineNavButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: double.infinity,
-      height: 50,
-      child: OutlinedButton(
+      height: 54,
+      child: ElevatedButton(
         onPressed: onPressed,
-        style: OutlinedButton.styleFrom(
-          side: const BorderSide(color: AppTheme.primary, width: 1.5),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppTheme.primary,
+          foregroundColor: Colors.white,
+          elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(12),
           ),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             const SizedBox(width: 24),
+
             Text(
               label,
               style: const TextStyle(
-                color: AppTheme.primary,
-                fontSize: 15,
+                color: Colors.white,
+                fontSize: 16,
                 fontWeight: FontWeight.w600,
               ),
             ),
-            const Icon(Icons.arrow_forward, color: AppTheme.primary, size: 18),
+
+            const Icon(
+              Icons.arrow_forward,
+              color: Colors.white,
+              size: 20,
+            ),
           ],
         ),
       ),

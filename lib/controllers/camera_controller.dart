@@ -10,7 +10,16 @@ import 'package:uuid/uuid.dart';
 import '../library_controller.dart';
 import '../../models/video_item.dart';
 
-enum CameraState { uninitialized, initializing, ready, recording, paused, saving, done, error }
+enum CameraState {
+  uninitialized,
+  initializing,
+  ready,
+  recording,
+  paused,
+  saving,
+  done,
+  error,
+}
 
 class CameraController2 extends ChangeNotifier {
   final LibraryController libraryController;
@@ -32,6 +41,7 @@ class CameraController2 extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   bool get isInitialized => _controller?.value.isInitialized ?? false;
   bool get isRecording => _state == CameraState.recording;
+  bool get isPaused => _state == CameraState.paused;        
   VideoItem? get lastRecorded => _lastRecorded;
   Duration get recordDuration => _recordDuration;
 
@@ -99,13 +109,45 @@ class CameraController2 extends ChangeNotifier {
     }
   }
 
+  
+  Future<void> pauseRecording() async {
+    if (_state != CameraState.recording) return;
+    try {
+      await _controller!.pauseVideoRecording();
+      _durationTimer?.cancel();          // stop the timer while paused
+      _setState(CameraState.paused);
+    } catch (e) {
+      _errorMessage = 'Could not pause recording: $e';
+      _setState(CameraState.error);
+    }
+  }
+
+
+  Future<void> resumeRecording() async {
+    if (_state != CameraState.paused) return;
+    try {
+      await _controller!.resumeVideoRecording();
+      // restart the timer from where it left off
+      _durationTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        _recordDuration += const Duration(seconds: 1);
+        notifyListeners();
+      });
+      _setState(CameraState.recording);
+    } catch (e) {
+      _errorMessage = 'Could not resume recording: $e';
+      _setState(CameraState.error);
+    }
+  }
+
   Future<VideoItem?> stopRecording() async {
-    if (_state != CameraState.recording) return null;
+   
+    if (_state != CameraState.recording && _state != CameraState.paused) {
+      return null;
+    }
     _durationTimer?.cancel();
     _setState(CameraState.saving);
     try {
       final xfile = await _controller!.stopVideoRecording();
-      // Copy to app documents
       final dir = await getApplicationDocumentsDirectory();
       final videosDir = Directory('${dir.path}/phyprog_videos');
       if (!await videosDir.exists()) await videosDir.create(recursive: true);

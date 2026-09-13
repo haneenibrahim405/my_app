@@ -47,7 +47,8 @@ class _RecordScreenState extends State<RecordScreen> {
         children: [
           if (!ctrl.isRecording &&
               !ctrl.isPaused &&
-              ctrl.state != CameraState.saving)
+              ctrl.state != CameraState.saving &&
+              ctrl.state != CameraState.analyzing)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Text(
@@ -92,6 +93,7 @@ class _CameraPreviewArea extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (ctrl.state == CameraState.done) {
+      final response = ctrl.lastBackendResponse;
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -103,6 +105,20 @@ class _CameraPreviewArea extends StatelessWidget {
               'Recording saved to Library',
               style: TextStyle(color: Colors.white70, fontSize: 15),
             ),
+            if (response != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                response.success
+                    ? '${response.message} · ${response.framesReceived} keypoint frames'
+                    : response.message,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: response.success ? AppTheme.primary : Colors.redAccent,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
             const SizedBox(height: 24),
 
             ElevatedButton(
@@ -181,6 +197,22 @@ class _CameraPreviewArea extends StatelessWidget {
       );
     }
 
+    if (ctrl.state == CameraState.analyzing) {
+      return const Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircularProgressIndicator(color: AppTheme.primary),
+            SizedBox(height: 16),
+            Text(
+              'Extracting keypoints...',
+              style: TextStyle(color: Colors.white70),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
@@ -210,7 +242,8 @@ class _RecordControls extends StatelessWidget {
     if (ctrl.state == CameraState.done ||
         ctrl.state == CameraState.error ||
         ctrl.state == CameraState.uninitialized ||
-        ctrl.state == CameraState.initializing) {
+        ctrl.state == CameraState.initializing ||
+        ctrl.state == CameraState.analyzing) {
       return const SizedBox.shrink();
     }
 
@@ -256,9 +289,23 @@ class _RecordButton extends StatelessWidget {
     final bool active = ctrl.isRecording || ctrl.isPaused;
 
     return GestureDetector(
-      onTap: () {
+      onTap: () async {
         if (active) {
-          ctrl.stopRecording();
+          await ctrl.stopRecording();
+          if (!context.mounted) return;
+          final response = ctrl.lastBackendResponse;
+          if (response != null) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  response.success
+                      ? '${response.message} (${response.framesReceived} keypoint frames)'
+                      : response.message,
+                ),
+                backgroundColor: response.success ? AppTheme.primary : Colors.red,
+              ),
+            );
+          }
         } else {
           ctrl.startRecording();
         }

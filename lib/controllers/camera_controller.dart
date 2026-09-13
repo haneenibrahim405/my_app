@@ -9,6 +9,9 @@ import 'package:uuid/uuid.dart';
 
 import '../library_controller.dart';
 import '../../models/video_item.dart';
+import '../../models/pose_session.dart';
+import '../../services/pose_extraction_service.dart';
+import '../../services/backend_service.dart';
 
 enum CameraState {
   uninitialized,
@@ -17,6 +20,7 @@ enum CameraState {
   recording,
   paused,
   saving,
+  analyzing,
   done,
   error,
 }
@@ -36,6 +40,10 @@ class CameraController2 extends ChangeNotifier {
   Duration _recordDuration = Duration.zero;
   Timer? _durationTimer;
 
+  final PoseExtractionService _poseService = PoseExtractionService();
+  final BackendService _backendService = BackendService();
+  BackendResponse? _lastBackendResponse;
+
   CameraController? get controller => _controller;
   CameraState get state => _state;
   String? get errorMessage => _errorMessage;
@@ -44,6 +52,7 @@ class CameraController2 extends ChangeNotifier {
   bool get isPaused => _state == CameraState.paused;        
   VideoItem? get lastRecorded => _lastRecorded;
   Duration get recordDuration => _recordDuration;
+  BackendResponse? get lastBackendResponse => _lastBackendResponse;
 
   // ── Permissions & Init ────────────────────────────────────────
   Future<bool> requestPermissions() async {
@@ -159,6 +168,28 @@ class CameraController2 extends ChangeNotifier {
         sourcePath: dest,
         name: fileName,
       );
+
+      // Video is saved — now extract keypoints and send them off.
+      _setState(CameraState.analyzing);
+      try {
+        final frames = await _poseService.extractFromVideo(dest);
+        final session = PoseSession(
+          id: _uuid.v4(),
+          videoItemId: _lastRecorded!.id,
+          purpose: VideoPurpose.correction,
+          recordedAt: DateTime.now(),
+          frames: frames,
+        );
+        _lastBackendResponse = await _backendService.sendPoseSession(session);
+      } catch (e) {
+        _lastBackendResponse = BackendResponse(
+          success: false,
+          message: 'Keypoint extraction failed: $e',
+          sessionId: '',
+          framesReceived: 0,
+        );
+      }
+
       _setState(CameraState.done);
       return _lastRecorded;
     } catch (e) {
@@ -170,6 +201,7 @@ class CameraController2 extends ChangeNotifier {
 
   void resetToReady() {
     _lastRecorded = null;
+    _lastBackendResponse = null;
     _recordDuration = Duration.zero;
     _setState(CameraState.ready);
   }
@@ -179,6 +211,7 @@ class CameraController2 extends ChangeNotifier {
   void dispose() {
     _durationTimer?.cancel();
     _controller?.dispose();
+    _poseService.dispose();
     super.dispose();
   }
 
